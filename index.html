@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conversor de Monedas Nacional</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        
+        body {
+            background-color: #212529; 
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        h1 {
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .card {
+            background-color: #6c757d; 
+            padding: 40px;
+            border-radius: 10px;
+            width: 350px;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            border: none;
+            border-radius: 5px;
+            box-sizing: border-box;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #17a2b8; 
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #138496;
+        }
+
+        #resultado {
+            margin-top: 20px;
+            font-size: 1.2em;
+            font-weight: bold;
+        }
+
+        #error {
+            color: #ff6b6b;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        
+        .chart-container {
+            margin-top: 40px;
+            background-color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 80%;
+            max-width: 700px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Conversor de monedas Nacional</h1>
+
+    <div class="card">
+        <h3>Pesos CLP</h3>
+        
+        <input type="number" id="montoCLP" placeholder="Ingrese el monto en CLP">
+        
+        <label for="monedaSelect" style="display:block; text-align:left; margin-bottom:5px;">Moneda a convertir:</label>
+        <select id="monedaSelect">
+            <option value="" disabled selected>Seleccione moneda</option>
+            <option value="dolar">Dólar</option>
+            <option value="euro">Euro</option>
+            </select>
+
+        <button id="btnBuscar">Buscar</button>
+
+        <p id="resultado"></p>
+        <p id="error"></p>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="myChart"></canvas>
+    </div>
+
+    <script>
+        
+        const montoInput = document.getElementById("montoCLP");
+        const monedaSelect = document.getElementById("monedaSelect");
+        const btnBuscar = document.getElementById("btnBuscar");
+        const resultadoText = document.getElementById("resultado");
+        const errorText = document.getElementById("error");
+        const ctx = document.getElementById('myChart').getContext('2d');
+        
+        let chartInstance = null; 
+
+        
+        async function buscarCotizacion() {
+            const monto = parseFloat(montoInput.value);
+            const moneda = monedaSelect.value;
+
+           
+            resultadoText.innerHTML = "";
+            errorText.innerHTML = "";
+            
+            if (!monto || monto <= 0) {
+                alert("Por favor ingrese un monto válido");
+                return;
+            }
+            if (!moneda) {
+                alert("Seleccione una moneda");
+                return;
+            }
+
+            try {
+                
+                const res = await fetch(`https://mindicador.cl/api/${moneda}`);
+                
+                if (!res.ok) {
+                    throw new Error("Error en la respuesta de la API");
+                }
+
+                const data = await res.json();
+
+                
+                const valorActual = data.serie[0].valor;
+                const conversion = (monto / valorActual).toFixed(2);
+
+                resultadoText.innerHTML = `Resultado: $${conversion}`;
+
+                
+                renderizarGrafico(data.serie);
+
+            } catch (error) {
+                 
+                errorText.innerHTML = `Error al obtener datos: ${error.message}`;
+                console.error(error);
+            }
+        }
+
+        function renderizarGrafico(serie) {
+            
+            const ultimos10 = serie.slice(0, 10).reverse();
+
+            const labels = ultimos10.map(item => item.fecha.substring(0, 10)); 
+            const valores = ultimos10.map(item => item.valor); 
+
+           
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `Historial últimos 10 días (${monedaSelect.value})`,
+                        data: valores,
+                        borderColor: 'rgb(255, 99, 132)',
+                        backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: 'black' 
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { color: 'black' }
+                        },
+                        x: {
+                            ticks: { color: 'black' }
+                        }
+                    }
+                }
+            });
+        }
+
+        
+        btnBuscar.addEventListener("click", buscarCotizacion);
+
+    </script>
+</body>
+</html>
